@@ -7,13 +7,20 @@ Once we push a new version to nuget.org add a double hash header for that versio
 
 - Upgrade Microsoft.Data.SqlClient to version 6.1.8.
 - Fix `DatabaseRestorePlanner` point-in-time restores selecting backup sets from an older recovery fork when backup history contains overlapping LSN ranges.
+
+## 181.46.0
+
 - Add read-only `Server.EditionID` and `Server.Information.EditionID` properties exposing `SERVERPROPERTY('EditionID')` as a 64-bit integer.
-- Restrict Policy-Based Management enum deserialization to trusted assemblies; generic and assembly-qualified type names are not supported.
 - Preserve vector dimensions and base types in SmoMetadataProvider data type lookups.
 - Upgrade Microsoft.SqlServer.Management.SqlParser to version 181.0.0.
-- Remove dependency discovery support for SQL Server 2012 and earlier.
 - Add support for Azure SQL DB containers
+- Fix partition-level index rebuilds on SQL Server 2019 failing with `UnknownPropertyException` when checking XML compression metadata.
 - Add `DatabaseEngineEdition.SqlDatabaseInFabric` for the documented `SERVERPROPERTY('EngineEdition')` value 12.
+
+## 181.38.1
+
+- Restrict Policy-Based Management enum deserialization to trusted assemblies; generic and assembly-qualified type names are not supported.
+- Remove dependency discovery support for SQL Server 2012 and earlier.
 - Upgrade Microsoft.Data.SqlClient to version 6.1.6.
 
 ## 181.37.1
