@@ -67,6 +67,39 @@
     <EmbeddedResource Include="BackupRestore\LongFullBackupCleanup.sql">
       <LogicalName>LongFullBackupCleanup.sql</LogicalName>
     </EmbeddedResource>
+    <EmbeddedResource Include="BackupRestore\OverlappingRecoveryForksSetup.sql">
+      <LogicalName>OverlappingRecoveryForksSetup.sql</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="BackupRestore\OverlappingRecoveryForksPointInTimePlan.sql">
+      <LogicalName>OverlappingRecoveryForksPointInTimePlan.sql</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="BackupRestore\OverlappingRecoveryForksCleanup.sql">
+      <LogicalName>OverlappingRecoveryForksCleanup.sql</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="BackupRestore\CrossingRecoveryForkBeforePointInTimePlan.sql">
+      <LogicalName>CrossingRecoveryForkBeforePointInTimePlan.sql</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="BackupRestore\CrossingRecoveryForkAfterPointInTimePlan.sql">
+      <LogicalName>CrossingRecoveryForkAfterPointInTimePlan.sql</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="BackupRestore\RecoveryForkAfterLatestLogPointInTimePlan.sql">
+      <LogicalName>RecoveryForkAfterLatestLogPointInTimePlan.sql</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="BackupRestore\RecoveryForkExactPointInTimePlan.sql">
+      <LogicalName>RecoveryForkExactPointInTimePlan.sql</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="BackupRestore\RecoveryForkFifthCandidatePointInTimePlan.sql">
+      <LogicalName>RecoveryForkFifthCandidatePointInTimePlan.sql</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="BackupRestore\CrossingRecoveryForkRangePredecessorPlan.sql">
+      <LogicalName>CrossingRecoveryForkRangePredecessorPlan.sql</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="BackupRestore\NonCrossingRecoveryForkRangePredecessorPlan.sql">
+      <LogicalName>NonCrossingRecoveryForkRangePredecessorPlan.sql</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="BackupRestore\RecoveryForkBacktrackingPointInTimePlan.sql">
+      <LogicalName>RecoveryForkBacktrackingPointInTimePlan.sql</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
   <ItemGroup Label="Resources">
     <EmbeddedResource Include="ScriptingTests\Scripts\DatabaseEncryptionKey_SmoTestSuite_Sql2016_Setup.sql">

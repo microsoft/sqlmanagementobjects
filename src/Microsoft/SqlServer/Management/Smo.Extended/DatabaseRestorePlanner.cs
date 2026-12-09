@@ -417,8 +417,7 @@ namespace Microsoft.SqlServer.Management.Smo
         /// <returns> Backup sets to restore</returns>
         private void SelectBackupSetsForPlan(RestorePlan plan)
         {
-            List<BackupSet> selBackupSet = new List<BackupSet>();
-            BackupSet lastSelBackupSet = null;
+            List<BackupSet> selBackupSet = null;
             bool tailLogRestoreRequired = false;
 
             if (this.CreateRestorePlanUpdates != null)
@@ -426,192 +425,74 @@ namespace Microsoft.SqlServer.Management.Smo
                 this.CreateRestorePlanUpdates(null, new CreateRestorePlanEventArgs(DatabaseRestorePlannerSR.SelectingBackupSets));
             }
 
-            //Find the last backupset to restore
-
-            //See if a backupset exists for that exact datetime
-            if (!this.RestoreToLastBackup)
+            // Does the point-in-time require a Tail-Log backup and restore.
+            DateTime? tailLogStart = TailLogStartTime();
+            if (!this.ReadHeaderFromMedia && !this.RestoreToLastBackup && tailLogStart.HasValue && this.RestoreToPointInTime > tailLogStart)
             {
-                var item = (from BackupSet b in this.BackupSets
-                            where b.BackupStartDate == this.RestoreToPointInTime &&
-                            b.BackupSetType != BackupSetType.FileOrFileGroup &&
-                            b.BackupSetType != BackupSetType.FileOrFileGroupDifferential
-                            orderby b.LastLsn descending, b.ID descending, b.BackupStartDate descending
-                            select b).Take(1);
-                if (item != null && item.Count() > 0)
-                {
-                    lastSelBackupSet = item.ElementAt(0);
-                    lastSelBackupSet.StopAtLsn = 0m;
-                    selBackupSet.Add(lastSelBackupSet);
-                }
+                tailLogRestoreRequired = true;
             }
-
-            if (lastSelBackupSet == null)
+            // Or the point-in-time lies in a T-Log backup
+            else if (!this.RestoreToLastBackup)
             {
-                // Does the point-in-time require a Tail-Log backup and restore.
-                DateTime? tailLogStart = TailLogStartTime();
-                if (!this.ReadHeaderFromMedia && !this.RestoreToLastBackup && tailLogStart.HasValue && this.RestoreToPointInTime > tailLogStart)
+                // Select the log whose coverage contains the requested time.
+                // The backward walk below determines the compatible fork chain.
+                foreach (BackupSet pointInTimeAnchor in FindLogBackupsContainingPointInTime())
                 {
-                    tailLogRestoreRequired = true;
-                }
-
-                // Or the point-in-time lies in a T-Log backup
-                else if (!this.RestoreToLastBackup)
-                {
-                    // find the greatest LSN from before the point-in-time since we need to cover the range from this Last LSN to then 
-                    BackupSet lastLsn = (from BackupSet b in this.BackupSets
-                                         where b.BackupStartDate < this.RestoreToPointInTime
-                                         orderby b.LastLsn descending, b.ID descending, b.BackupStartDate descending
-                                         select b).FirstOrDefault();
-                    if (lastLsn != null)
+                    selBackupSet = TrySelectBackupSequence(pointInTimeAnchor);
+                    if (selBackupSet != null)
                     {
-                        // find the backups that covers the greatest range of LSNs starting from at or before the last LSN
-                        // this maximizes the odds of covering the point-in-time in cases where additional backups where the backup times might be out of order relative to the LSNs covered 
-                        BackupSet[] backups = (from BackupSet b in this.BackupSets
-                                               where b.BackupSetType == BackupSetType.Log &&
-                                               b.BackupStartDate > this.RestoreToPointInTime &&
-                                               b.FirstLsn <= lastLsn.LastLsn
-                                               orderby b.LastLsn descending, b.ID ascending, b.BackupStartDate ascending
-                                               select b).Take(4).ToArray(); //take the top 4 in case the top results incase there are forked Log issues. In most cases this query will only return 1 or 2 results.
-                        if (backups.Length > 0)
-                        {
-                            DateTime? logStartTime = null;
-                            for (int i = 0; (i < backups.Length) && (lastSelBackupSet == null); i++)
-                            {
-                                logStartTime = LogStartTime(backups[i]);
-                                if (logStartTime != null)
-                                {
-                                    if (logStartTime < this.RestoreToPointInTime)
-                                    {
-                                        lastSelBackupSet = backups[i];
-                                        lastSelBackupSet.StopAtLsn = 0m;
-                                        selBackupSet.Add(lastSelBackupSet);
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-
-                if (lastSelBackupSet == null)
-                {
-                    BackupSet item;
-                    if (this.RestoreToLastBackup)
-                    {
-                        item = (from BackupSet b in this.BackupSets
-                                where b.BackupSetType != BackupSetType.FileOrFileGroup &&
-                                b.BackupSetType != BackupSetType.FileOrFileGroupDifferential
-                                orderby b.LastLsn descending, b.ID descending, b.BackupStartDate descending
-                                select b).FirstOrDefault();
-
-                    }
-                    else
-                    {
-                        item = (from BackupSet b in this.BackupSets
-                                where b.BackupSetType != BackupSetType.FileOrFileGroup &&
-                                b.BackupSetType != BackupSetType.FileOrFileGroupDifferential &&
-                                b.BackupStartDate <= this.RestoreToPointInTime
-                                orderby b.LastLsn descending, b.ID descending, b.BackupStartDate descending
-                                select b).FirstOrDefault();
-                    }
-                    if (item == null )
-                    {
-                        //No backups found.
-                        return;
-                    }
-                    lastSelBackupSet = item;
-                    lastSelBackupSet.StopAtLsn = 0m;
-                    selBackupSet.Add(lastSelBackupSet);
-                }
-            }
-
-
-            //We have found the last backup to be restored now construct the sequence.
-            BackupSet currentBakupSet = lastSelBackupSet;
-            HashSet<Guid> visitedBksetGuids = new HashSet<Guid>();
-            visitedBksetGuids.Add(currentBakupSet.BackupSetGuid);
-
-            // Keep selecting backups until reaching a database backup or
-            // exhausting the backup set. Search favoring the most recent LastLsn/ID to 
-            // prevent issues where longer running differential database backups are read 
-            // out of sequence with shorter transactional logs. When favoring StartDate 
-            // transaction log items are read first since they started more recently and
-            // then the LastLSN of the differential backup is out of sequence. See below example
-            //  <---more recent      older -->
-            //       L1         L2         L3     
-            // [----------][----------][----------]
-            //    [-------------------------]
-            //                D1
-            // reading by start date would read L1, L2 and then fail to read D1 because it 
-            // is out of order with L2 (LastLSN D1 > LastLSN L2) then L3 and continues until 
-            // a valid Database backup is found (or throws an error is none are found)
-            // reading by LastLSN returns L1 then D1 and then is complete.
-            // Mock Data Set (sorted by Start Date)
-            // Type | Start Date Time | ID | LastLSN
-            //  L   | 06-18 15:27:47  | 80 | 20800
-            //  L   | 06-18 15:27:46  | 79 | 20700
-            //  L   | 06-18 15:27:45  | 78 | 20600
-            //  D   | 06-18 15:27:43  | 81 | 20857
-            //  L   | 06-18 15:27:40  | 77 | 20500
-            // In this case the database backup was not used since the LastLSN didnt fall in 
-            // the range of LSNs covered by backup with ID 78. The backup wizard will then keep
-            // going until a useable database backup is found or fail if there isnt one
-            // Same Dataset ordered by LastLSN 
-            // Type | Start Date Time | ID | LastLSN
-            //  D   | 06-18 15:27:43  | 81 | 20857
-            //  L   | 06-18 15:27:47  | 80 | 20800
-            //  L   | 06-18 15:27:46  | 79 | 20700
-            //  L   | 06-18 15:27:45  | 78 | 20600
-            //  L   | 06-18 15:27:40  | 77 | 20500
-            // The Wizard finds the Differential Database Backup first (ID 81) and that contains 
-            // everything the restore needs restore the DB
-
-            while (lastSelBackupSet.BackupSetType != BackupSetType.Database &&
-                   visitedBksetGuids.Count < this.BackupSets.Count)
-            {
-                BackupSet currentBackupSet = (from BackupSet b in this.BackupSets
-                            where b.LastLsn <= lastSelBackupSet.LastLsn &&
-                            !visitedBksetGuids.Contains(b.BackupSetGuid) &&
-                            b.ID <= lastSelBackupSet.ID
-                            orderby b.LastLsn descending, b.ID descending, b.BackupStartDate descending
-                            select b).FirstOrDefault();
-                if (currentBackupSet == null)
-                {
-                    // This is a situation where we failed to construct the restore sequence.
-                    throw new SmoException(ExceptionTemplates.UnableToCreateRestoreSequence);
-                }
-                currentBackupSet.StopAtLsn = 0m;
-                visitedBksetGuids.Add(currentBackupSet.BackupSetGuid);
-                Decimal stopLsn = 0m;
-                if (BackupSet.IsBackupSetsInSequence(currentBackupSet, lastSelBackupSet, ref stopLsn))
-                {
-                    if (stopLsn != 0m)
-                    {
-                        currentBackupSet.StopAtLsn = stopLsn;
-                    }
-                    lastSelBackupSet = currentBackupSet;
-                    selBackupSet.Add(lastSelBackupSet);
-                }
-            }
-
-            selBackupSet.Reverse();
-            //Remove an redundant Forked T-Log Backup
-            for (int i = 1; i < selBackupSet.Count; i++)
-            {
-                if (selBackupSet[i].StopAtLsn != 0m)
-                {
-                    if (selBackupSet[i - 1].LastLsn == selBackupSet[i].StopAtLsn)
-                    {
-                        selBackupSet.RemoveAt(i);
                         break;
                     }
                 }
             }
+
+            if (selBackupSet == null)
+            {
+                BackupSet[] fallbackAnchors;
+                if (this.RestoreToLastBackup)
+                {
+                    fallbackAnchors = (from BackupSet b in this.BackupSets
+                                       where b.BackupSetType != BackupSetType.FileOrFileGroup &&
+                                       b.BackupSetType != BackupSetType.FileOrFileGroupDifferential
+                                       orderby b.LastLsn descending, b.ID descending, b.BackupStartDate descending
+                                       select b).Take(1).ToArray();
+                }
+                else
+                {
+                    fallbackAnchors = (from BackupSet b in this.BackupSets
+                                       where b.BackupSetType != BackupSetType.FileOrFileGroup &&
+                                       b.BackupSetType != BackupSetType.FileOrFileGroupDifferential &&
+                                       b.BackupStartDate <= this.RestoreToPointInTime
+                                       orderby b.BackupStartDate descending, b.ID descending, b.LastLsn descending
+                                       select b).ToArray();
+                }
+
+                if (fallbackAnchors.Length == 0)
+                {
+                    //No backups found.
+                    return;
+                }
+
+                foreach (BackupSet fallbackAnchor in fallbackAnchors)
+                {
+                    selBackupSet = TrySelectBackupSequence(fallbackAnchor);
+                    if (selBackupSet != null)
+                    {
+                        break;
+                    }
+                }
+
+                if (selBackupSet == null)
+                {
+                    throw new SmoException(ExceptionTemplates.UnableToCreateRestoreSequence);
+                }
+            }
+
             plan.AddRestoreOperation(selBackupSet);
 
             if (!this.RestoreToLastBackup && plan.RestoreOperations.Count() > 0
                 && plan.RestoreOperations.Last().Action == RestoreActionType.Log
-                && plan.RestoreOperations.Last().BackupSet.BackupStartDate > this.RestoreToPointInTime)
+                && plan.RestoreOperations.Last().BackupSet.BackupStartDate >= this.RestoreToPointInTime)
             {
                 plan.RestoreOperations.Last().ToPointInTime = Smo.SqlSmoObject.SqlDateString(this.RestoreToPointInTime);
             }
@@ -622,6 +503,133 @@ namespace Microsoft.SqlServer.Management.Smo
                 TakeTailLogBackup(plan);
                 TakeTailLogRestore(plan);
             }
+        }
+
+        private List<BackupSet> TrySelectBackupSequence(BackupSet anchor)
+        {
+            HashSet<Guid> failedBackupSetGuids = new HashSet<Guid>();
+            HashSet<Guid> currentPathBackupSetGuids =
+                new HashSet<Guid> { anchor.BackupSetGuid };
+            // Share one ordered history across all DFS frames so deep log
+            // chains retain O(N) backup references instead of O(N^2).
+            BackupSet[] candidatePredecessors =
+                (from BackupSet b in this.BackupSets
+                 orderby b.LastLsn descending, b.ID descending, b.BackupStartDate descending
+                 select b).ToArray();
+            Dictionary<Guid, int> candidateIndexByGuid =
+                candidatePredecessors
+                    .Select((backupSet, index) => new { backupSet.BackupSetGuid, index })
+                    .ToDictionary(item => item.BackupSetGuid, item => item.index);
+            Stack<BackupSequenceSearchFrame> searchFrames =
+                new Stack<BackupSequenceSearchFrame>();
+            searchFrames.Push(new BackupSequenceSearchFrame(
+                anchor,
+                candidateIndexByGuid[anchor.BackupSetGuid] + 1));
+
+            List<BackupSet> selectedBackupSets = null;
+            while (searchFrames.Count > 0)
+            {
+                BackupSequenceSearchFrame frame = searchFrames.Peek();
+                if (frame.BackupSet.BackupSetType == BackupSetType.Database)
+                {
+                    selectedBackupSets = searchFrames
+                        .Select(f => f.BackupSet)
+                        .ToList();
+                    break;
+                }
+
+                BackupSet candidatePredecessor = null;
+                while (frame.NextCandidateIndex < candidatePredecessors.Length)
+                {
+                    BackupSet candidate =
+                        candidatePredecessors[frame.NextCandidateIndex++];
+                    if (candidate.LastLsn > frame.BackupSet.LastLsn ||
+                        candidate.ID > frame.BackupSet.ID ||
+                        (!this.RestoreToLastBackup &&
+                         candidate.BackupStartDate > this.RestoreToPointInTime) ||
+                        failedBackupSetGuids.Contains(candidate.BackupSetGuid) ||
+                        currentPathBackupSetGuids.Contains(candidate.BackupSetGuid))
+                    {
+                        continue;
+                    }
+
+                    Decimal stopLsn = 0m;
+                    if (BackupSet.IsBackupSetsInSequence(
+                        candidate,
+                        frame.BackupSet,
+                        ref stopLsn))
+                    {
+                        candidatePredecessor = candidate;
+                        break;
+                    }
+                }
+
+                if (candidatePredecessor != null)
+                {
+                    currentPathBackupSetGuids.Add(
+                        candidatePredecessor.BackupSetGuid);
+                    searchFrames.Push(
+                        new BackupSequenceSearchFrame(
+                            candidatePredecessor,
+                            candidateIndexByGuid[candidatePredecessor.BackupSetGuid] + 1));
+                    continue;
+                }
+
+                failedBackupSetGuids.Add(frame.BackupSet.BackupSetGuid);
+                currentPathBackupSetGuids.Remove(frame.BackupSet.BackupSetGuid);
+                searchFrames.Pop();
+            }
+
+            if (selectedBackupSets == null)
+            {
+                return null;
+            }
+
+            selectedBackupSets.ForEach(b => b.StopAtLsn = 0m);
+            SetStopAtLsns(selectedBackupSets);
+
+            // Remove a redundant forked transaction log backup.
+            for (int i = 1; i < selectedBackupSets.Count; i++)
+            {
+                if (selectedBackupSets[i].StopAtLsn != 0m &&
+                    selectedBackupSets[i - 1].LastLsn == selectedBackupSets[i].StopAtLsn)
+                {
+                    selectedBackupSets.RemoveAt(i);
+                    break;
+                }
+            }
+
+            return selectedBackupSets;
+        }
+
+        private static void SetStopAtLsns(List<BackupSet> selectedBackupSets)
+        {
+            for (int i = 0; i < selectedBackupSets.Count - 1; i++)
+            {
+                Decimal stopLsn = 0m;
+                if (BackupSet.IsBackupSetsInSequence(
+                    selectedBackupSets[i],
+                    selectedBackupSets[i + 1],
+                    ref stopLsn))
+                {
+                    selectedBackupSets[i].StopAtLsn = stopLsn;
+                }
+            }
+        }
+
+        private sealed class BackupSequenceSearchFrame
+        {
+            internal BackupSequenceSearchFrame(
+                BackupSet backupSet,
+                int nextCandidateIndex)
+            {
+                this.BackupSet = backupSet;
+                this.NextCandidateIndex = nextCandidateIndex;
+            }
+
+            internal BackupSet BackupSet { get; }
+
+            internal int NextCandidateIndex { get; set; }
         }
 
         /// <summary>
@@ -698,6 +706,80 @@ namespace Microsoft.SqlServer.Management.Smo
             return true;
         }
 
+        // Select the log whose coverage contains the requested time, then
+        // let IsBackupSetsInSequence choose the compatible predecessor chain.
+        //
+        // 1. Normal chain
+        //
+        //    Full ---- Log1 ---- Log2 ---- Log3
+        //                         ^ PIT
+        //
+        //    Log2 is the anchor. The backward walk selects Log1 and Full.
+        //
+        // 2. Separate recovery forks with overlapping LSN ranges
+        //
+        //                    /---- OldLog1 ---- OldLog2 (higher LastLsn)
+        //    Common history <
+        //                    \---- NewLog1 ---- NewLog2
+        //                                      ^ PIT
+        //
+        //    Time coverage selects NewLog2 before LSN ordering, preventing
+        //    the old fork's higher LastLsn from selecting OldLog2.
+        //
+        // 3. A log backup crossing a recovery-fork transition
+        //
+        //    Old predecessor ---- [ Crossing log: OldFork -> NewFork ]
+        //                              ^ ForkPointLsn
+        //                         New-fork predecessor
+        //
+        //    The crossing log remains a valid anchor for points covered by
+        //    it. Predecessors taken after the PIT are excluded, and
+        //    IsBackupSetsInSequence uses FirstRecoveryForkID,
+        //    RecoveryForkID, and ForkPointLsn to select the compatible side.
+        //
+        // Index exact LSN predecessors once so every recovery path can be
+        // searched without imposing a fixed candidate limit. Crossing logs
+        // require full-history scans for predecessors on either side of the
+        // fork point.
+        private IEnumerable<BackupSet> FindLogBackupsContainingPointInTime()
+        {
+            ILookup<Decimal, BackupSet> backupSetsByLastLsn =
+                this.BackupSets.Cast<BackupSet>().ToLookup(b => b.LastLsn);
+            BackupSet[] databaseBackupSets =
+                this.BackupSets.Cast<BackupSet>()
+                    .Where(b => b.BackupSetType == BackupSetType.Database ||
+                                b.BackupSetType == BackupSetType.Differential)
+                    .ToArray();
+
+            return from BackupSet backupSet in this.BackupSets
+                   where backupSet.BackupSetType == BackupSetType.Log &&
+                         backupSet.BackupStartDate >= this.RestoreToPointInTime
+                   orderby backupSet.BackupStartDate, backupSet.ID descending
+                   where GetLogCoverageStartTime(
+                             backupSet,
+                             backupSetsByLastLsn,
+                             databaseBackupSets) < this.RestoreToPointInTime
+                   select backupSet;
+        }
+
+        private DateTime? GetLogCoverageStartTime(
+            BackupSet logBackup,
+            ILookup<Decimal, BackupSet> backupSetsByLastLsn,
+            BackupSet[] databaseBackupSets)
+        {
+            // A crossing log can have compatible predecessors on both sides of
+            // its fork point. The earliest one marks the start of its full coverage.
+            IEnumerable<BackupSet> candidates = logBackup.ForkPointLsn == 0m
+                ? backupSetsByLastLsn[logBackup.FirstLsn].Concat(databaseBackupSets)
+                : this.BackupSets.Cast<BackupSet>();
+
+            return (from BackupSet b in candidates
+                    where b.BackupSetGuid != logBackup.BackupSetGuid &&
+                    b.BackupStartDate < logBackup.BackupStartDate &&
+                    BackupSet.IsBackupSetsInSequence(b, logBackup)
+                    select (DateTime?)b.BackupStartDate).Min();
+        }
+
 
         private DateTime? GetLastRestoreDateTime()
         {
@@ -715,64 +797,6 @@ namespace Microsoft.SqlServer.Management.Smo
                 }
             }
             return lastRestoreTime;
-        }
-
-        /// <summary>
-        /// Start time of the coverage of the Log backup.
-        /// </summary>
-        /// <param name="bkset">The bkset.</param>
-        /// <returns></returns>
-        internal DateTime? LogStartTime(BackupSet bkset)
-        {
-            //Not forked
-            if (bkset.ForkPointLsn == 0m)
-            {
-                //First occuring backupset that is in sequence.
-                var item = (from BackupSet b in this.BackupSets
-                            where BackupSet.IsBackupSetsInSequence(b, bkset)
-                            orderby b.BackupStartDate ascending, b.ID ascending
-                            select b.BackupStartDate).Take(1);
-                if (item != null && item.Count() > 0)
-                {
-                    return item.ElementAt(0);
-                }
-                return null; //Can't find any compatible backupset that preceeds
-            }
-
-            //Forked
-            if (this.ReadHeaderFromMedia)
-            {
-                //We don't have the restore history in this case so the best we can say is from the backup taken before this backup.
-                var item = (from BackupSet b in this.BackupSets
-                            where b.BackupStartDate <= bkset.BackupStartDate &&
-                            b.BackupSetGuid != bkset.BackupSetGuid
-                            orderby b.BackupStartDate descending, b.ID descending
-                            select b.BackupStartDate).Take(1);
-                if (item != null && item.Count() > 0)
-                {
-                    return item.ElementAt(0);
-                }
-                return null; //Can't find any compatible backupset that preceeds
-            }
-            else
-            {
-                //Read from msdb so we can look for the restore history.
-                string query = string.Format(SmoApplication.DefaultCulture,
-                 "SELECT TOP(1) restore_date FROM msdb.dbo.restorehistory WHERE destination_database_name = N'{0}' AND restore_date < N'{1}' ORDER BY restore_date DESC",
-                 SqlSmoObject.SqlString(this.DatabaseName), bkset.BackupStartDate);
-
-                DateTime? lastRestorePoint = null;
-                DataSet ds = this.Server.ExecutionManager.ExecuteWithResults(query);
-                if (ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0)
-                {
-                    if (!(ds.Tables[0].Rows[0]["restore_date"] is DBNull))
-                    {
-                        lastRestorePoint = (DateTime)ds.Tables[0].Rows[0]["restore_date"];
-                        return lastRestorePoint;
-                    }
-                }
-                return null; //Can't find any compatible backupset that preceeds
-            }
         }
 
         /// <summary>

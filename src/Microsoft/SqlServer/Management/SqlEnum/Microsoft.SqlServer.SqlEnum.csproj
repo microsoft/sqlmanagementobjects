@@ -18,6 +18,7 @@
     <InternalsVisibleTo Include="Microsoft.SqlServer.SmoExtended" Key="$(RealPublicKey)" />
     <InternalsVisibleTo Include="Microsoft.SqlServer.SqlEnum" Key="$(RealPublicKey)" />
     <InternalsVisibleTo Include="Microsoft.SqlServer.SqlWmiManagement" Key="$(RealPublicKey)" />
+    <InternalsVisibleTo Include="Microsoft.SqlServer.Test.SfcUnitTests" Key="$(TestPublicKey)" />
     <InternalsVisibleTo Include="Microsoft.SqlServer.Test.SMO" Key="$(RealPublicKey)" />
     <InternalsVisibleTo Include="Microsoft.SqlServer.Test.SmoInternal" Key="$(RealPublicKey)" />
     <InternalsVisibleTo Include="Microsoft.SqlServer.Test.SmoUnitTests" Key="$(TestPublicKey)" />

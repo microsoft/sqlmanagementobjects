@@ -66,7 +66,7 @@ namespace Microsoft.SqlServer.Test.SMO.ScriptingTests
                     backup.Devices.AddDevice(s3Url, _SMO.DeviceType.Url);
                     backup.Options = options;
 
-                    Assert.That(backup.Script(server), Is.EqualTo($"BACKUP DATABASE [{_SMO.SqlSmoObject.SqlBraket(backup.Database)}] TO  URL = N'{s3Url}' WITH  COPY_ONLY, NOFORMAT, NOINIT, NOSKIP, REWIND, NOUNLOAD,  STATS = 10, BACKUP_OPTIONS = '{options}'"));
+                    Assert.That(backup.Script(server), Is.EqualTo($"BACKUP DATABASE [{_SMO.SqlSmoObject.SqlBraket(backup.Database)}] TO  URL = N'{s3Url}' WITH  COPY_ONLY, NOFORMAT, NOINIT, NOSKIP, REWIND, NOUNLOAD,  STATS = 10, BACKUP_OPTIONS = N'{options}'"));
 
                 });
         }
@@ -213,4 +213,3 @@ namespace Microsoft.SqlServer.Test.SMO.ScriptingTests
         #endregion // Scripting Tests
     }
 }
-

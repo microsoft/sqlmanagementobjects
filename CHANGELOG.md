@@ -3,6 +3,11 @@
 Update this document for externally visible changes. Put most recent changes first.
 Once we push a new version to nuget.org add a double hash header for that version.
 
+## 181.48.0
+
+- Upgrade Microsoft.Data.SqlClient to version 6.1.8.
+- Fix `DatabaseRestorePlanner` point-in-time restores selecting backup sets from an older recovery fork when backup history contains overlapping LSN ranges.
+
 ## 181.46.0
 
 - Add read-only `Server.EditionID` and `Server.Information.EditionID` properties exposing `SERVERPROPERTY('EditionID')` as a 64-bit integer.

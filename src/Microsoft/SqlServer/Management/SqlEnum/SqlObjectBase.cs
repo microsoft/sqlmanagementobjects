@@ -1247,7 +1247,7 @@ namespace Microsoft.SqlServer.Management.Smo
             }
             if( fnc.ObjType == FilterNodeConstant.ObjectType.String )
             {
-                return String.Format(CultureInfo.InvariantCulture, "N'{0}'", fnc.ValueAsString);
+                return Util.MakeSqlString(fnc.ValueAsString);
             }
             return fnc.ValueAsString;
         }

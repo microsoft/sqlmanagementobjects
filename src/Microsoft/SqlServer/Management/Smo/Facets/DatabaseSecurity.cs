@@ -79,10 +79,10 @@ namespace Microsoft.SqlServer.Management.Smo
                 }
                 else
                 {
-                    TraceHelper.Implies(login != null, login.LoginType == LoginType.WindowsUser, "The database owner is nether a SqlLogin nor a WindowsUser, which cannot happen according to BOL.");
+                    TraceHelper.Assert(login == null || login.LoginType == LoginType.WindowsUser, "The database owner is neither a SqlLogin nor a WindowsUser, which cannot happen according to BOL.");
 
                     // a windows login
-                    string arguments = String.Format(CultureInfo.InvariantCulture, "'{0}', 'all'", this.Database.Owner);
+                    string arguments = $"{SqlSmoObject.MakeSqlString(this.Database.Owner)}, 'all'";
                     string filter = String.Format(CultureInfo.InvariantCulture, "LOWER([privilege]) = 'admin'");
                     DataTable dt = this.Database.Parent.EnumAccountInfo(arguments,filter);
                     isMember = dt.Rows.Count > 0;
@@ -106,4 +106,3 @@ namespace Microsoft.SqlServer.Management.Smo
 
     }
 }
-

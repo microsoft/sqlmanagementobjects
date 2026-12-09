@@ -561,7 +561,7 @@ namespace Microsoft.SqlServer.Management.Smo
                 {
                     sb.Append(Globals.commaspace);
                 }
-                sb.AppendFormat(SmoApplication.DefaultCulture, "BACKUP_OPTIONS = '{0}'", this.Options);
+                sb.AppendFormat(SmoApplication.DefaultCulture, "BACKUP_OPTIONS = {0}", SqlSmoObject.MakeSqlString(this.Options));
             }
 
             try

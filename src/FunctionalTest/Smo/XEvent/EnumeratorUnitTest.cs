@@ -267,10 +267,9 @@ namespace Microsoft.SqlServer.Management.XEventDbScoped.UnitTests
             result = enumerator.Process(connection, request);
             DataTable dataTable = result;
 
-            // The container exposes this metadata, unlike hosted Azure SQL Database.
-            if (connection.DatabaseEngineType == DatabaseEngineType.SqlAzureDatabase && !TestDescriptorContext.IsAzureSqlDbContainer)
+            if (connection.DatabaseEngineType == DatabaseEngineType.SqlAzureDatabase)
             {
-                Assert.That(dataTable.Rows, Is.Empty, "Hosted Azure should hide collect_call_stack metadata");
+                Assert.That(dataTable.Rows, Is.Empty, "Azure SQL Database should hide collect_call_stack metadata");
             }
             else
             {
@@ -300,24 +299,20 @@ namespace Microsoft.SqlServer.Management.XEventDbScoped.UnitTests
             result = enumerator.Process(connection, request);
             DataTable dataTable = result;
 
-            if (connection.DatabaseEngineType == DatabaseEngineType.SqlAzureDatabase && !TestDescriptorContext.IsAzureSqlDbContainer)
+            if (connection.DatabaseEngineType == DatabaseEngineType.SqlAzureDatabase)
             {
-                Assert.That(dataTable.Rows, Is.Empty, "Hosted Azure should hide the pair_matching target");
+                Assert.That(dataTable.Rows, Is.Empty, "Azure SQL Database should hide the pair_matching target");
             }
             else
             {
                 Assert.That(dataTable.Rows, Has.Count.EqualTo(1), $"Expected pair_matching target metadata for {request.Urn}");
-                var expectedCapabilities = TestDescriptorContext.IsAzureSqlDbContainer ? 264 : 256;
-                var expectedCapabilitiesDesc = TestDescriptorContext.IsAzureSqlDbContainer
-                    ? "mi_hidden process_whole_buffers"
-                    : "process_whole_buffers";
                 foreach (DataRow row in dataTable.Rows)
                 {
                     Assert.Multiple(() =>
                     {
                         Assert.That(row["Description"], Is.EqualTo("Pairing target"), "pair_matching description");
-                        Assert.That(row["Capabilities"], Is.EqualTo(expectedCapabilities), "pair_matching capabilities");
-                        Assert.That(row["CapabilitiesDesc"], Is.EqualTo(expectedCapabilitiesDesc), "pair_matching capability description");
+                        Assert.That(row["Capabilities"], Is.EqualTo(256), "pair_matching capabilities");
+                        Assert.That(row["CapabilitiesDesc"], Is.EqualTo("process_whole_buffers"), "pair_matching capability description");
                     });
                 }
             }
@@ -332,9 +327,9 @@ namespace Microsoft.SqlServer.Management.XEventDbScoped.UnitTests
             result = enumerator.Process(connection, request);
             DataTable dataTable = result;
 
-            if (connection.DatabaseEngineType == DatabaseEngineType.SqlAzureDatabase && !TestDescriptorContext.IsAzureSqlDbContainer)
+            if (connection.DatabaseEngineType == DatabaseEngineType.SqlAzureDatabase)
             {
-                Assert.That(dataTable.Rows, Is.Empty, "Hosted Azure should hide pair_matching target columns");
+                Assert.That(dataTable.Rows, Is.Empty, "Azure SQL Database should hide pair_matching target columns");
             }
             else
             {
