@@ -919,7 +919,7 @@ then add the property to the expectedBooleanPropertiesWithoutValuesForSomeVersio
             var tuples = new (object variant, string text)[] {
                 ((Int32)(-11), "-11"),
                 ((byte)2, "0x02"),
-                ((decimal)10.1, "10.1"),
+                (10.1m, "10.1"),
                 ("a 'string", "N'a ''string'"),
                 ((Int16)128, "128"),
                 ((Int64)999999999, "999999999"),
