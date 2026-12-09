@@ -33,7 +33,6 @@ namespace Microsoft.SqlServer.Management.XEventDbScoped.UnitTests
         #endregion
 
         [TestMethod]
-        [UnsupportedFeature(SqlFeature.AzureSqlDbContainer)] // The container does not return the expected XE predicate metadata.
         public void DbScoped_Event_Tests()
         {
             ExecuteFromDbPool(PoolName,  (db) => ExecuteTest(db, () =>

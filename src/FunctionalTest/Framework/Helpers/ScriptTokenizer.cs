@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.SqlServer.Management.Common;
@@ -111,9 +110,6 @@ namespace Microsoft.SqlServer.Test.Manageability.Utils
 
         // eg: DF__TestSequence__Id__245D67DE
         private const string TOKEN_Sequence_Id = "$(SequenceId)";
-
-        private const string TOKEN_DatabaseCollation = "$(DatabaseCollation)";
-        private const string TOKEN_CatalogCollation = "$(CatalogCollation)";
 
         /// <summary>
         /// Replaces certain strings in the specified string with tokens for generic comparison.
@@ -321,18 +317,6 @@ namespace Microsoft.SqlServer.Test.Manageability.Utils
             //Tokenize the stripped values as well
             str = TokenizeStrippedValues(str);
 
-            // The Azure DB might have been created separately from the test run and have different collation
-            if (database.DatabaseEngineType == DatabaseEngineType.SqlAzureDatabase && database.DatabaseEngineEdition == DatabaseEngineEdition.SqlDatabase && !database.IsFabricDatabase)
-            {
-                var catalogCollationTypeConverter = TypeDescriptor.GetConverter(typeof(CatalogCollationType));
-                
-                str = str.Replace(database.Collation, TOKEN_DatabaseCollation);
-                if (database.IsSupportedProperty(nameof(Database.CatalogCollation)))
-                {
-                    var catalogCollationString = catalogCollationTypeConverter.ConvertToInvariantString(database.CatalogCollation);
-                    str = str.Replace(catalogCollationString, TOKEN_CatalogCollation);
-                }
-            }
             return str;
         }
 

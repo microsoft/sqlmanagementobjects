@@ -968,7 +968,7 @@ namespace Microsoft.SqlServer.Management.Smo
                 // Restore options
                 if (!String.IsNullOrEmpty(Options) && 16 <= targetVersion.Major)
                 {
-                    sb.Append(FormattableString.Invariant($" RESTORE_OPTIONS = '{Options}', "));
+                    sb.Append(FormattableString.Invariant($" RESTORE_OPTIONS = {SqlSmoObject.MakeSqlString(Options)}, "));
                 }
 
                 RemoveLastComma(sb);
@@ -1364,4 +1364,3 @@ namespace Microsoft.SqlServer.Management.Smo
     }
 
 }
-

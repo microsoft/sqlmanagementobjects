@@ -502,13 +502,16 @@ namespace Microsoft.SqlServer.Test.SMO.GeneralFunctionality
                 var actual = ((DataSet)(new Enumerator().Process(ServerContext.ConnectionContext, req)))
                    .Tables[0]
                    .Rows.OfType<DataRow>()
-                   .Select(row => new { Name = (string)row["Name"], Size = (Int64)row["Size"] });
-                var expected = ServerContext.ConnectionContext.ExecuteWithResults("select fixed_drive_path Name, free_space_in_bytes/(1024*1024) Size from sys.dm_os_enumerate_fixed_drives")
+                   .Select(row => new { Name = (string)row["Name"], Size = (Int64)row["Size"] })
+                   .ToArray();
+                var expected = ServerContext.ConnectionContext.ExecuteWithResults("select fixed_drive_path from sys.dm_os_enumerate_fixed_drives")
                     .Tables[0]
                    .Rows.OfType<DataRow>()
-                   .Select(row => new { Name = (string)row["Name"], Size = (Int64)row["Size"] });
-                Assert.That(actual.Select(a => a.Name), Is.EqualTo(expected.Select(a => a.Name)), "Drive names");
-                Assert.That(actual.Select(a => a.Size), Is.EqualTo(expected.Select(a => a.Size)), "Drive sizes");
+                   .Select(row => (string)row["fixed_drive_path"]);
+                Assert.That(actual, Is.Not.Empty, "Drive enumeration should return drives");
+                Assert.That(actual.Select(a => a.Name), Is.EquivalentTo(expected), "Drive names");
+                // Size reports free space, which can change between queries.
+                Assert.That(actual.Select(a => a.Size), Is.All.GreaterThanOrEqualTo(0L), "Drive free space in MB should be nonnegative");
             });
         }
 

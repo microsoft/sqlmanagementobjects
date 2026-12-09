@@ -88,7 +88,7 @@ namespace Microsoft.SqlServer.Test.SMO.ScriptingTests
                     restore.Options = options;
                     restore.Devices.AddDevice(url, _SMO.DeviceType.Url);
 
-                    Assert.That(restore.Script(server)[0], Is.EqualTo($"RESTORE DATABASE [{_SMO.SqlSmoObject.SqlBraket(restore.Database)}] FROM  URL = N'{url}' WITH  NOUNLOAD,  STATS = 10,  RESTORE_OPTIONS = '{options}'"));
+                    Assert.That(restore.Script(server)[0], Is.EqualTo($"RESTORE DATABASE [{_SMO.SqlSmoObject.SqlBraket(restore.Database)}] FROM  URL = N'{url}' WITH  NOUNLOAD,  STATS = 10,  RESTORE_OPTIONS = N'{options}'"));
 
                 });
         }
@@ -211,4 +211,3 @@ namespace Microsoft.SqlServer.Test.SMO.ScriptingTests
         #endregion // Scripting Tests
     }
 }
-

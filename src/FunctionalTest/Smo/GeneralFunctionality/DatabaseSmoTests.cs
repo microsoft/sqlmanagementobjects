@@ -258,7 +258,6 @@ namespace Microsoft.SqlServer.Test.SMO.GeneralFunctionality
         [TestCategory("Legacy")]    /* slow test, not for PR validation */
         [SupportedServerVersionRange(DatabaseEngineType = DatabaseEngineType.SqlAzureDatabase, Edition = DatabaseEngineEdition.SqlDatabase)]
         [UnsupportedFeature(SqlFeature.Fabric)]
-        [UnsupportedFeature(SqlFeature.AzureSqlDbContainer)] // Re-enable when direct CREATE DATABASE supports edition and service-objective options.
         public void Database_SpaceAvailable_Is_Zero_For_Hyperscale()
         {
             ExecuteTest(
@@ -918,7 +917,6 @@ END");
         /// </summary>
         [TestMethod]
         [SupportedServerVersionRange(DatabaseEngineType = DatabaseEngineType.SqlAzureDatabase)]
-        [UnsupportedFeature(SqlFeature.AzureSqlDbContainer)] // Re-enable when direct CREATE DATABASE supports edition and service-objective options.
         public void Script_HyperScale_With_MaxSizeInBytes()
         {
             this.ExecuteTest(
@@ -943,7 +941,7 @@ END");
         /// </summary>
         [TestMethod]
         [SupportedServerVersionRange(DatabaseEngineType = DatabaseEngineType.SqlAzureDatabase)]
-        [UnsupportedFeature(SqlFeature.AzureSqlDbContainer)] // Re-enable when direct CREATE DATABASE supports edition and service-objective options.
+        [UnsupportedFeature(SqlFeature.AzureSqlDbContainer)] // Container scripts omit hosted service-tier options.
         public void Script_HyperScale_Without_MaxSizeInBytes()
         {
             this.ExecuteTest(
@@ -977,7 +975,7 @@ END");
         [TestMethod]
         [SupportedServerVersionRange(DatabaseEngineType = DatabaseEngineType.SqlAzureDatabase)]
         [UnsupportedFeature(SqlFeature.Fabric)]
-        [UnsupportedFeature(SqlFeature.AzureSqlDbContainer)] // Re-enable when direct CREATE DATABASE supports edition and service-objective options.
+        [UnsupportedFeature(SqlFeature.AzureSqlDbContainer)] // Container scripts omit hosted service-tier options.
         public void Script_HyperScale_DataBase()
         {
             string backupFile = null;

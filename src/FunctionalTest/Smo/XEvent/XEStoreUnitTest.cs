@@ -18,7 +18,6 @@ namespace Microsoft.SqlServer.Management.XEventDbScoped.UnitTests
     public class XEStoreUnitTest : DbScopedXEventTestBase
     {
         [TestMethod]
-        [UnsupportedFeature(SqlFeature.AzureSqlDbContainer)] // XE predicates do not round-trip in the container.
         public void DbScoped_XeStore_Tests()
         {
             ExecuteFromDbPool(PoolName, (db) => ExecuteTest(db, () =>

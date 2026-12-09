@@ -355,7 +355,7 @@ CREATE CLUSTERED INDEX [{indexName}] ON [dbo].[{tableName}] ([Id]) ON [{partitio
         [SupportedServerVersionRange(DatabaseEngineType = DatabaseEngineType.Standalone, MinMajor = 13)]
         [SupportedServerVersionRange(Edition = DatabaseEngineEdition.SqlDatabase)]
         [UnsupportedFeature(SqlFeature.Fabric)]
-        [UnsupportedFeature(SqlFeature.AzureSqlDbContainer)] // The container service tier does not support In-Memory OLTP.
+        [UnsupportedFeature(SqlFeature.AzureSqlDbContainer)] // Requires a BusinessCritical container; current container tests run only against Hyperscale.
         public void HekatonColumnstoreScripting()
         {
             ExecuteWithDbDrop(

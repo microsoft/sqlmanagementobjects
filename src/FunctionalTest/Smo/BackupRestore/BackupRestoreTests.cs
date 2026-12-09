@@ -105,7 +105,151 @@ namespace Microsoft.SqlServer.Test.SMO.BackupRestore
             DatabaseRestorePlanner_GeneratePlan("LongFullBackupSetup.sql", "LongFullBackupPlan.sql", "LongFullBackupCleanup.sql");
         }
 
-        private void DatabaseRestorePlanner_GeneratePlan(string setupFilename, string expectedPlanFilename, string cleanupFilename, DateTime? pointInTime = null)
+        [TestMethod]
+        [SupportedServerVersionRange(Edition = Management.Common.DatabaseEngineEdition.Enterprise, MinMajor = 15)]
+        public void DatabaseRestorePlanner_restore_database_plan_uses_recovery_fork_containing_point_in_time()
+        {
+            // The late old-fork backup starts before this time, while the next
+            // new-fork log is the backup whose coverage contains it.
+            string databaseName = $"Data_{Guid.NewGuid():N}";
+            DateTime pointInTime = new DateTime(2026, 01, 01, 00, 22, 30);
+            DatabaseRestorePlanner_GeneratePlan("OverlappingRecoveryForksSetup.sql", "OverlappingRecoveryForksPointInTimePlan.sql", "OverlappingRecoveryForksCleanup.sql", pointInTime, databaseName);
+        }
+
+        [TestMethod]
+        [SupportedServerVersionRange(Edition = Management.Common.DatabaseEngineEdition.Enterprise, MinMajor = 15)]
+        public void DatabaseRestorePlanner_restore_database_plan_uses_starting_fork_before_crossing_log_fork_point()
+        {
+            string databaseName = $"Data_{Guid.NewGuid():N}";
+            DateTime pointInTime = new DateTime(2026, 01, 01, 00, 23, 30);
+            DatabaseRestorePlanner_GeneratePlan("OverlappingRecoveryForksSetup.sql", "CrossingRecoveryForkBeforePointInTimePlan.sql", "OverlappingRecoveryForksCleanup.sql", pointInTime, databaseName);
+        }
+
+        [TestMethod]
+        [SupportedServerVersionRange(Edition = Management.Common.DatabaseEngineEdition.Enterprise, MinMajor = 15)]
+        public void DatabaseRestorePlanner_restore_database_plan_uses_ending_fork_after_crossing_log_fork_point()
+        {
+            string databaseName = $"Data_{Guid.NewGuid():N}";
+            DateTime pointInTime = new DateTime(2026, 01, 01, 00, 25, 00);
+            DatabaseRestorePlanner_GeneratePlan("OverlappingRecoveryForksSetup.sql", "CrossingRecoveryForkAfterPointInTimePlan.sql", "OverlappingRecoveryForksCleanup.sql", pointInTime, databaseName);
+        }
+
+        [TestMethod]
+        [SupportedServerVersionRange(Edition = Management.Common.DatabaseEngineEdition.Enterprise, MinMajor = 15)]
+        public void DatabaseRestorePlanner_restore_database_plan_uses_latest_chain_when_point_in_time_is_after_latest_log()
+        {
+            string databaseName = $"Data_{Guid.NewGuid():N}";
+            DateTime pointInTime = new DateTime(2026, 01, 01, 00, 40, 00);
+            DatabaseRestorePlanner_GeneratePlan("OverlappingRecoveryForksSetup.sql", "RecoveryForkAfterLatestLogPointInTimePlan.sql", "OverlappingRecoveryForksCleanup.sql", pointInTime, databaseName);
+        }
+
+        [TestMethod]
+        [SupportedServerVersionRange(Edition = Management.Common.DatabaseEngineEdition.Enterprise, MinMajor = 15)]
+        public void DatabaseRestorePlanner_restore_database_plan_uses_covered_fork_at_exact_point_in_time()
+        {
+            string databaseName = $"Data_{Guid.NewGuid():N}";
+            DateTime pointInTime = new DateTime(2026, 01, 01, 00, 32, 00);
+            DatabaseRestorePlanner_GeneratePlan("OverlappingRecoveryForksSetup.sql", "RecoveryForkExactPointInTimePlan.sql", "OverlappingRecoveryForksCleanup.sql", pointInTime, databaseName);
+        }
+
+        [TestMethod]
+        [SupportedServerVersionRange(Edition = Management.Common.DatabaseEngineEdition.Enterprise, MinMajor = 15)]
+        public void DatabaseRestorePlanner_restore_database_plan_checks_beyond_four_disconnected_logs()
+        {
+            string databaseName = $"Data_{Guid.NewGuid():N}";
+            DateTime pointInTime = new DateTime(2026, 01, 01, 00, 34, 00);
+            DatabaseRestorePlanner_GeneratePlan("OverlappingRecoveryForksSetup.sql", "RecoveryForkFifthCandidatePointInTimePlan.sql", "OverlappingRecoveryForksCleanup.sql", pointInTime, databaseName);
+        }
+
+        [TestMethod]
+        [SupportedServerVersionRange(Edition = Management.Common.DatabaseEngineEdition.Enterprise, MinMajor = 15)]
+        public void DatabaseRestorePlanner_restore_database_plan_skips_disconnected_latest_backup()
+        {
+            string databaseName = $"Data_{Guid.NewGuid():N}";
+            DateTime pointInTime = new DateTime(2026, 01, 01, 00, 42, 00);
+            DatabaseRestorePlanner_GeneratePlan("OverlappingRecoveryForksSetup.sql", "RecoveryForkAfterLatestLogPointInTimePlan.sql", "OverlappingRecoveryForksCleanup.sql", pointInTime, databaseName);
+        }
+
+        [TestMethod]
+        [SupportedServerVersionRange(Edition = Management.Common.DatabaseEngineEdition.Enterprise, MinMajor = 15)]
+        public void DatabaseRestorePlanner_restore_database_plan_uses_crossing_range_predecessor_before_point_in_time()
+        {
+            string databaseName = $"Data_{Guid.NewGuid():N}";
+            DateTime pointInTime = new DateTime(2026, 01, 01, 00, 30, 30);
+            DatabaseRestorePlanner_GeneratePlan("OverlappingRecoveryForksSetup.sql", "CrossingRecoveryForkRangePredecessorPlan.sql", "OverlappingRecoveryForksCleanup.sql", pointInTime, databaseName);
+        }
+
+        [TestMethod]
+        [SupportedServerVersionRange(Edition = Management.Common.DatabaseEngineEdition.Enterprise, MinMajor = 15)]
+        public void DatabaseRestorePlanner_restore_database_plan_uses_non_crossing_range_predecessor_before_point_in_time()
+        {
+            string databaseName = $"Data_{Guid.NewGuid():N}";
+            DateTime pointInTime = new DateTime(2026, 01, 01, 00, 42, 30);
+            DatabaseRestorePlanner_GeneratePlan("OverlappingRecoveryForksSetup.sql", "NonCrossingRecoveryForkRangePredecessorPlan.sql", "OverlappingRecoveryForksCleanup.sql", pointInTime, databaseName);
+        }
+
+        [TestMethod]
+        [SupportedServerVersionRange(Edition = Management.Common.DatabaseEngineEdition.Enterprise, MinMajor = 15)]
+        public void DatabaseRestorePlanner_restore_database_plan_backtracks_from_orphan_differential()
+        {
+            string databaseName = $"Data_{Guid.NewGuid():N}";
+            DateTime pointInTime = new DateTime(2026, 01, 01, 00, 45, 30);
+            DatabaseRestorePlanner_GeneratePlan("OverlappingRecoveryForksSetup.sql", "RecoveryForkBacktrackingPointInTimePlan.sql", "OverlappingRecoveryForksCleanup.sql", pointInTime, databaseName);
+        }
+
+        [TestMethod]
+        [SupportedServerVersionRange(Edition = Management.Common.DatabaseEngineEdition.Enterprise, MinMajor = 15)]
+        public void DatabaseRestorePlanner_fixture_setup_rolls_back_media_records_on_failure()
+        {
+            ExecuteTest(() =>
+            {
+                string fixtureName = $"RestorePlannerRollback_{Guid.NewGuid():N}";
+                const string backupInsertMarker = "DECLARE @CurrentOrdinal int = 1;";
+                const string softwareNameMarker = "N'Microsoft SQL Server'";
+                const string failureMessage = "Injected restore-planner fixture failure.";
+                string setupScript;
+                using (StreamReader reader = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("OverlappingRecoveryForksSetup.sql")))
+                {
+                    setupScript = reader.ReadToEnd();
+                }
+
+                Assert.That(setupScript, Does.Contain(backupInsertMarker), "The failure must be injected before backup history is inserted.");
+                Assert.That(setupScript, Does.Contain(softwareNameMarker), "Media records must be tagged for isolated verification and cleanup.");
+                setupScript = setupScript
+                    .Replace("$(DatabaseName)", fixtureName)
+                    .Replace(softwareNameMarker, $"N'{fixtureName}'")
+                    .Replace(backupInsertMarker, $"THROW 50000, N'{failureMessage}', 1;\n{backupInsertMarker}");
+
+                try
+                {
+                    Assert.That(() => ServerContext.ConnectionContext.ExecuteNonQuery(setupScript),
+                        Throws.InstanceOf<Management.Common.ExecutionFailureException>()
+                            .With.InnerException.Property("Message").Contains(failureMessage),
+                        "Setup must rethrow the injected failure after rolling back.");
+
+                    var remainingRecords = ServerContext.ConnectionContext.ExecuteWithResults($@"
+SELECT
+    (SELECT COUNT(*) FROM msdb.dbo.backupmediaset WHERE software_name = N'{fixtureName}') AS MediaSets,
+    (SELECT COUNT(*)
+     FROM msdb.dbo.backupmediafamily AS family
+     INNER JOIN msdb.dbo.backupmediaset AS mediaSet ON mediaSet.media_set_id = family.media_set_id
+     WHERE mediaSet.software_name = N'{fixtureName}') AS MediaFamilies;").Tables[0].Rows[0];
+                    Assert.That(remainingRecords["MediaSets"], Is.EqualTo(0), "Failed setup must not leave media sets in msdb.");
+                    Assert.That(remainingRecords["MediaFamilies"], Is.EqualTo(0), "Failed setup must not leave media families in msdb.");
+                }
+                finally
+                {
+                    ServerContext.ConnectionContext.ExecuteNonQuery($@"
+DELETE family
+FROM msdb.dbo.backupmediafamily AS family
+INNER JOIN msdb.dbo.backupmediaset AS mediaSet ON mediaSet.media_set_id = family.media_set_id
+WHERE mediaSet.software_name = N'{fixtureName}';
+DELETE FROM msdb.dbo.backupmediaset WHERE software_name = N'{fixtureName}';");
+                }
+            });
+        }
+
+        private void DatabaseRestorePlanner_GeneratePlan(string setupFilename, string expectedPlanFilename, string cleanupFilename, DateTime? pointInTime = null, string databaseName = "Data")
         {
             ExecuteTest(() =>
             {
@@ -113,7 +257,7 @@ namespace Microsoft.SqlServer.Test.SMO.BackupRestore
                 string cleanupScript;
                 using (StreamReader reader = new StreamReader(asm.GetManifestResourceStream(cleanupFilename)))
                 {
-                    cleanupScript = reader.ReadToEnd();
+                    cleanupScript = reader.ReadToEnd().Replace("$(DatabaseName)", databaseName);
                 }
                 try
                 {
@@ -122,18 +266,18 @@ namespace Microsoft.SqlServer.Test.SMO.BackupRestore
                     string setupScript;
                     using (StreamReader reader = new StreamReader(asm.GetManifestResourceStream(setupFilename)))
                     {
-                        setupScript = reader.ReadToEnd();
+                        setupScript = reader.ReadToEnd().Replace("$(DatabaseName)", databaseName);
                     }
                     ServerContext.ConnectionContext.ExecuteNonQuery(setupScript);
                     DatabaseRestorePlanner planner = pointInTime.HasValue ? 
-                        new DatabaseRestorePlanner(ServerContext, "Data", pointInTime.Value, tailLogBackupFile:null):
-                        new DatabaseRestorePlanner(ServerContext, "Data");
+                        new DatabaseRestorePlanner(ServerContext, databaseName, pointInTime.Value, tailLogBackupFile:null):
+                        new DatabaseRestorePlanner(ServerContext, databaseName);
                     RestorePlan plan = planner.CreateRestorePlan();
                     string actualScript = plan.Script().ToSingleString();
                     string expectedScript;
                     using (StreamReader reader = new StreamReader(asm.GetManifestResourceStream(expectedPlanFilename)))
                     {
-                        expectedScript = reader.ReadToEnd().FixNewLines();
+                        expectedScript = reader.ReadToEnd().Replace("$(DatabaseName)", databaseName).FixNewLines();
                     }
                     Assert.That(actualScript, Is.EqualTo(expectedScript), $"Restore plan should match expected plan");
                 }

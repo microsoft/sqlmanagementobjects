@@ -291,7 +291,7 @@ namespace Microsoft.SqlServer.Management.Smo
             StringBuilder sb = new StringBuilder();
             sb.AppendLine(@"DECLARE @preferredReplica int");
             sb.AppendFormat(@"
-SET @preferredReplica = (SELECT [master].sys.fn_hadr_backup_is_preferred_replica('{0}'))", this.Database);
+SET @preferredReplica = (SELECT [master].sys.fn_hadr_backup_is_preferred_replica({0}))", SqlSmoObject.MakeSqlString(this.Database));
             sb.AppendLine();
             sb.AppendFormat(@"
 IF (@preferredReplica = 1)
@@ -1496,4 +1496,3 @@ END", SqlStatement.ToString());
     }
 
 }
-

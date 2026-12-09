@@ -245,7 +245,6 @@ namespace Microsoft.SqlServer.Test.SMO.ScriptingTests
         [SupportedServerVersionRange(DatabaseEngineType = DatabaseEngineType.SqlAzureDatabase)]
         [UnsupportedDatabaseEngineEdition(DatabaseEngineEdition.SqlDataWarehouse, DatabaseEngineEdition.SqlOnDemand)]
         [UnsupportedFeature(SqlFeature.Fabric)]
-        [UnsupportedFeature(SqlFeature.AzureSqlDbContainer)] // The container does not expose the hosted dbmanager role.
         public void Trying_To_Access_AzureDB_With_DBManager_Role_Only_Does_Not_Throw()
         {
             // We use the ExecuteWithMasterDb() overload to get back "master", so we can create a "low-privileged" login/user
@@ -401,19 +400,31 @@ namespace Microsoft.SqlServer.Test.SMO.ScriptingTests
         /// </summary>
         [TestMethod]
         [UnsupportedFeature(SqlFeature.Fabric)]
-        [UnsupportedFeature(SqlFeature.AzureSqlDbContainer)] // Changing the service tier is not supported by the container.
         public void SmoDatabaseScriptAlter_AllServers()
         {
             this.ExecuteWithDbDrop(
                 database =>
                 {
                     database.ReadOnly = true;
-                    if (database.DatabaseEngineEdition == DatabaseEngineEdition.SqlDatabase)
-                    {
-                        database.MaxSizeInBytes = 250.0 * 1024 * 1024 * 1024;
-                        database.AzureServiceObjective = database.AzureEdition == "Standard" ? "P1" : "S0";
-                        database.AzureEdition = database.AzureEdition == "Standard" ? "Premium" : "Standard";
-                    }
+                    database.Alter();
+                });
+        }
+
+        /// <summary>
+        /// Tests altering the edition, service objective, and maximum size of a hosted Azure SQL database.
+        /// </summary>
+        [TestMethod]
+        [SupportedServerVersionRange(DatabaseEngineType = DatabaseEngineType.SqlAzureDatabase, Edition = DatabaseEngineEdition.SqlDatabase)]
+        [UnsupportedFeature(SqlFeature.Fabric)]
+        [UnsupportedFeature(SqlFeature.AzureSqlDbContainer)] // Changing the service tier is not supported by the container.
+        public void SmoDatabaseScriptAlter_AzureEdition()
+        {
+            this.ExecuteWithDbDrop(
+                database =>
+                {
+                    database.MaxSizeInBytes = 250.0 * 1024 * 1024 * 1024;
+                    database.AzureServiceObjective = database.AzureEdition == "Standard" ? "P1" : "S0";
+                    database.AzureEdition = database.AzureEdition == "Standard" ? "Premium" : "Standard";
                     database.Alter();
                 });
         }
@@ -550,7 +561,6 @@ namespace Microsoft.SqlServer.Test.SMO.ScriptingTests
             Edition = DatabaseEngineEdition.SqlDatabase, MinMajor = 12)]
         [UnsupportedDatabaseEngineEdition(DatabaseEngineEdition.SqlOnDemand)]
         [UnsupportedFeature(SqlFeature.Fabric)]
-        [UnsupportedFeature(SqlFeature.AzureSqlDbContainer)] // The container rejects this SMO database-create path.
         public void CatalogCollation_IsScriptedCorrectly()
         {
             this.ExecuteTest(server => TestCatalogCollationType(server, CatalogCollationType.DatabaseDefault));
@@ -1295,7 +1305,6 @@ namespace Microsoft.SqlServer.Test.SMO.ScriptingTests
         [SupportedServerVersionRange(DatabaseEngineType = DatabaseEngineType.SqlAzureDatabase, Edition = DatabaseEngineEdition.SqlDatabase, MinMajor = 12)]
         [UnsupportedDatabaseEngineEdition(DatabaseEngineEdition.SqlOnDemand)]
         [UnsupportedFeature(SqlFeature.Fabric)]
-        [UnsupportedFeature(SqlFeature.AzureSqlDbContainer)]
         public void Database_DBComparerTest()
         {
             this.ExecuteTest(
@@ -1378,7 +1387,6 @@ namespace Microsoft.SqlServer.Test.SMO.ScriptingTests
         [SupportedServerVersionRange(DatabaseEngineType = DatabaseEngineType.SqlAzureDatabase, Edition = DatabaseEngineEdition.SqlDatabase, MinMajor = 12)]
         [UnsupportedDatabaseEngineEdition(DatabaseEngineEdition.SqlOnDemand)]
         [UnsupportedFeature(SqlFeature.Fabric)]
-        [UnsupportedFeature(SqlFeature.AzureSqlDbContainer)]
         public void Database_Rename_Does_Not_Break_Functionality()
         {
             ExecuteWithDbDrop((db) =>
@@ -1484,7 +1492,6 @@ namespace Microsoft.SqlServer.Test.SMO.ScriptingTests
         [SupportedServerVersionRange(DatabaseEngineType = DatabaseEngineType.SqlAzureDatabase, Edition = DatabaseEngineEdition.SqlDatabase)]
         [UnsupportedDatabaseEngineEdition(DatabaseEngineEdition.SqlOnDemand, DatabaseEngineEdition.SqlDataWarehouse, DatabaseEngineEdition.Express)]
         [UnsupportedFeature(SqlFeature.Fabric)]
-        [UnsupportedFeature(SqlFeature.AzureSqlDbContainer)] // The container does not preserve LEDGER = ON during database creation.
         public void Database_IsLedger_On()
         {
             this.ExecuteTest(
